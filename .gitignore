@@ -1,4 +1,5 @@
 __pycashe__/
 .venv/
+*.pyc
 .vscode/
 *.db
