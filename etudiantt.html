@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Présence UCB - Étudiant</title>
+    <style>
+        :root { --ucb-blue: #003366; --gold: #d4af37; --success: #28a745; --danger: #dc3545; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .card { background: white; width: 100%; max-width: 420px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow: hidden; }
+        .header { background: var(--ucb-blue); color: white; padding: 25px; text-align: center; border-bottom: 4px solid var(--gold); }
+        .content { padding: 20px; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
+        input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 1rem; }
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: 0.3s; }
+        .btn-blue { background: var(--ucb-blue); color: white; }
+        .question-card { background: #f1f5f9; padding: 15px; border-radius: 10px; margin-bottom: 15px; border-left: 5px solid var(--ucb-blue); }
+        .status-msg { padding: 20px; border-radius: 10px; text-align: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <h2 id="cours-nom">Chargement...</h2>
+        <p>Portail de Présence Institutionnel</p>
+    </div>
+
+    <div class="content">
+        <div id="auth-zone">
+            <div class="input-group">
+                <label>Email Étudiant</label>
+                <input type="email" id="email" placeholder="prenom.nom@ucbukavu.ac.cd">
+                <small style="color: #64748b;">Format: nom.postnom@ucbukavu.ac.cd</small>
+            </div>
+            <button onclick="checkEmail()" class="btn btn-blue">Accéder aux questions</button>
+            <p id="error-mail" style="color:var(--danger); display:none; font-size:0.9rem; margin-top:10px;">❌ Erreur: Utilisez votre mail @ucbukavu.ac.cd</p>
+        </div>
+
+        <div id="quiz-zone" style="display:none;">
+            <div id="questions-list"></div>
+            <div class="input-group">
+                <label>Code de Session</label>
+                <input type="text" id="session-code" placeholder=" code a 4 chiffres" style="text-align:center; font-weight:bold;">
+            </div>
+            <button onclick="validerPresence()" class="btn btn-blue">Soumettre mes réponses</button>
+        </div>
+
+        <div id="result-zone" style="display:none;"></div>
+    </div>
+</div>
+
+<script src="lz-string.min.js"></script>
+<script>
+    let sessionData = {};
+    let studentEmail = "";
+
+    // 1. Récupérer les données envoyées par le prof via l'URL
+    window.onload = function() {
+        const params = new URLSearchParams(window.location.search);
+        const rawData = params.get('data');
+        if(rawData) {
+            // Try LZString decompression first (new QRs). Fallback to base64 URL-safe (older QRs).
+            try {
+                if (typeof LZString !== 'undefined') {
+                    const json = LZString.decompressFromEncodedURIComponent(rawData);
+                    if (json) sessionData = JSON.parse(json);
+                    else throw new Error('lz decode returned null');
+                } else throw new Error('LZString missing');
+            } catch (err) {
+                // fallback: base64 URL-safe
+                let b64 = rawData.replace(/-/g, '+').replace(/_/g, '/');
+                while (b64.length % 4) b64 += '=';
+                sessionData = JSON.parse(decodeURIComponent(escape(atob(b64))));
+            }
+
+            // Normalize question keys to {quest, ans}
+            if (Array.isArray(sessionData.q)) {
+                sessionData.q = sessionData.q.map(item => {
+                    if (!item) return { quest: '', ans: '' };
+                    if (item.quest !== undefined && item.ans !== undefined) return { quest: item.quest, ans: item.ans };
+                    if (item.q !== undefined && item.a !== undefined) return { quest: item.q, ans: item.a };
+                    return { quest: item.quest || item.q || '', ans: item.ans || item.a || '' };
+                });
+            } else {
+                sessionData.q = [];
+            }
+
+            document.getElementById('cours-nom').innerText = sessionData.c || sessionData.course || '';
+        }
+    };
+
+    // 2. Vérification stricte du mail UCB
+    function checkEmail() {
+        const email = document.getElementById('email').value.trim().toLowerCase();
+        if(email.endsWith("@ucbukavu.ac.cd")) {
+            studentEmail = email;
+            document.getElementById('auth-zone').style.display = 'none';
+            document.getElementById('quiz-zone').style.display = 'block';
+            genererQuestions();
+        } else {
+            document.getElementById('error-mail').style.display = 'block';
+        }
+    }
+
+    function genererQuestions() {
+        const list = document.getElementById('questions-list');
+        list.innerHTML = sessionData.q.map((item, i) => `
+            <div class="question-card">
+                <label>Q${i+1}: ${item.quest}</label>
+                <input type="text" id="ans-${i}" placeholder="Votre réponse">
+            </div>
+        `).join('');
+    }
+
+    // 3. Calcul du score et enregistrement
+    function validerPresence() {
+        const codeInput = document.getElementById('session-code').value;
+        if(codeInput !== sessionData.k) {
+            alert("Code de session incorrect !");
+            return;
+        }
+
+        let score = 0;
+        sessionData.q.forEach((item, i) => {
+            const reponse = (document.getElementById(`ans-${i}`).value || '').trim().toLowerCase();
+            if(reponse && reponse === (item.ans || '').trim().toLowerCase()) score++;
+        });
+
+        const estPresent = (score >= 2);
+        sauvegarder(estPresent, score);
+        afficherResultat(estPresent);
+    }
+
+    function sauvegarder(succes, score) {
+        let table = JSON.parse(localStorage.getItem('rapport_final')) || [];
+        table.push({
+            sessionID: sessionData.id,
+            cours: sessionData.c || '',
+            mail: studentEmail,
+            score: score + "/" + (sessionData.q ? sessionData.q.length : 0),
+            statut: succes ? "PRÉSENT" : "ABSENT",
+            horaire: new Date().toLocaleTimeString()
+        });
+        localStorage.setItem('rapport_final', JSON.stringify(table));
+    }
+
+    function afficherResultat(succes) {
+        document.getElementById('quiz-zone').style.display = 'none';
+        const res = document.getElementById('result-zone');
+        res.style.display = 'block';
+
+        if(succes) {
+            res.innerHTML = `<div class="status-msg" style="background:#dcfce7; color:#166534;">
+                <h2>Succès !!</h2>
+                <p>Vous êtes présent à cette séance.</p>
+            </div>`;
+        } else {
+            res.innerHTML = `<div class="status-msg" style="background:#fee2e2; color:#991b1b;">
+                <h2>Échec !!</h2>
+                <p>Vous êtes absents à cette séance.</p>
+            </div>`;
+        }
+    }
+</script>
+</body>
+</html>

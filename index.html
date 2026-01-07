@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>UCB - Console Enseignant</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="data:,">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h2>⚙️ Configuration de la Séance</h2>
+            <input type="text" id="course" placeholder="Nom du Cours">
+            <input type="number" id="num" placeholder="N° Séance">
+            <input type="text" id="code" maxlength="4" placeholder="Code Secret (4 chiffres)">
+            <input type="time" id="close" title="Heure de fermeture">
+            
+            <h3>Questions du Quiz (Seuil 2/2)</h3>
+            <div class="q-group">
+                <label>Question 1</label>
+                <input id="q1" type="text" placeholder="Question 1" />
+                <label>Réponse 1</label>
+                <input id="r1" type="text" placeholder="Réponse 1" />
+            </div>
+            <div class="q-group">
+                <label>Question 2</label>
+                <input id="q2" type="text" placeholder="Question 2" />
+                <label>Réponse 2</label>
+                <input id="r2" type="text" placeholder="Réponse 2" />
+            </div>
+            <div class="q-group">
+                <label>Question 3</label>
+                <input id="q3" type="text" placeholder="Question 3" />
+                <label>Réponse 3</label>
+                <input id="r3" type="text" placeholder="Réponse 3" />
+            </div>
+
+            <button type="button" onclick="prefillExample()" class="btn" style="margin-bottom:8px;">Remplir exemple</button>
+            
+            <button onclick="lancerSession()" class="btn btn-primary">Lancer la Présence</button>
+
+            <div id="share-zone" style="display:none; text-align:center; margin-top:20px;">
+                <div id="qrcode" style="display: flex; justify-content: center; margin: 20px; width:256px; height:256px;"></div>
+                <div class="share-box">
+                    <a id="share-link" href="#" target="_blank">Lien de la séance</a>
+                    <div class="share-small">Scannez ou ouvrez ce lien depuis un autre appareil pour accéder au formulaire étudiant.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:20px;">
+            <h3>📊 Table des Présences (Temps Réel)</h3>
+            <table id="presenceTable" width="100%">
+                <thead>
+                    <tr>
+                        <th>Étudiant</th>
+                        <th>Score</th>
+                        <th>Statut</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <script src="qrcode.min.js"></script>
+    <script src="lz-string.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
